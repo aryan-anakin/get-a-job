@@ -45,7 +45,11 @@ If not, stop and point the user to the career-setup skill.
 
 ### Step 1: get the job posting
 
-If the user gave a URL (requires the ANAKIN_API_KEY environment variable):
+If the user gave a URL, FIRST tell them explicitly, before running anything:
+"Fetching this posting through Anakin's URL Scraper API (uses your
+ANAKIN_API_KEY credits)." Never call Anakin silently; if the user objects,
+fall back to asking them to paste the posting text. Then (requires the
+ANAKIN_API_KEY environment variable):
 
     python3 SKILL_DIR/scripts/scrape_jd.py "URL" --out ~/.job-agent/applications/.incoming
 
