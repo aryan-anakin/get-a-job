@@ -24,7 +24,11 @@ Two agent skills that work in both Claude Code and OpenAI Codex:
 Symlinks both skills into `~/.claude/skills/` and `~/.codex/skills/`. Keep
 this repo where it is; the symlinks point into it (scripts resolve shared
 code through the repo, so copying instead of linking breaks them).
-`./install.sh --uninstall` removes the symlinks and nothing else.
+
+When run in a terminal, the installer then hands the tab over to Claude Code
+and starts the interview for you. Pass `--no-auto-launch` to skip that and
+just print the command. `./install.sh --uninstall` removes the symlinks and
+nothing else.
 
 ## Requirements
 

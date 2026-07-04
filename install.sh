@@ -38,9 +38,12 @@ done
 chmod +x "$REPO_DIR"/skills/_shared/*.py "$REPO_DIR"/skills/*/scripts/*.py 2>/dev/null || true
 
 echo
+CLAUDE_BIN=""
 if command -v claude >/dev/null 2>&1; then
+  CLAUDE_BIN="$(command -v claude)"
   echo "claude CLI: $(claude --version)"
 elif [ -x "$HOME/.local/bin/claude" ]; then
+  CLAUDE_BIN="$HOME/.local/bin/claude"
   echo "claude CLI found at ~/.local/bin/claude (not on PATH; scripts handle this)"
 else
   echo "WARNING: claude CLI not found. The interview and scoring need it. Install Claude Code first."
@@ -56,3 +59,18 @@ if [ -z "${ANAKIN_API_KEY:-}" ]; then
 fi
 
 echo "Done. Skills available in Claude Code and Codex: /career-setup, /ats-score"
+
+# Hand this terminal over to Claude Code and kick off the interview. Only when
+# running interactively (a real TTY) and claude is installed; otherwise (piped
+# installs, CI, or invocation from inside another agent) just print the command
+# so nothing hangs. --no-auto-launch skips this entirely.
+KICKOFF="Use the career-setup skill to interview me and build my profile and master resume. Start now."
+if [ "${1:-}" = "--no-auto-launch" ]; then
+  echo "Next: run  claude \"$KICKOFF\""
+elif [ -n "$CLAUDE_BIN" ] && [ -t 0 ] && [ -t 1 ]; then
+  echo
+  echo "Starting your career setup interview in Claude Code..."
+  exec "$CLAUDE_BIN" "$KICKOFF"
+else
+  echo "Next: run  claude \"$KICKOFF\""
+fi
