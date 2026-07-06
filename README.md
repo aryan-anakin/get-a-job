@@ -44,8 +44,14 @@ In Claude Code or Codex:
 
 - "career setup" or "interview me about my career" starts the interview.
   Pasting an old resume when asked shortens it a lot. You can quit anytime
-  and resume later; state survives across harnesses.
+  and resume later; state survives across harnesses. When the interview
+  finishes it asks what you want to do next: build a fresh master resume from
+  your profile, improve a resume you already have, or stop for now.
 - "score this job posting <url>" runs the screen. Requires setup first.
+
+The generated resume (`master-resume.md` and the LaTeX `master-resume.tex`)
+is written both under `~/.job-agent/` and mirrored into this repo folder, so
+it sits right next to the skill. Those mirrored copies are gitignored.
 
 ## Data
 

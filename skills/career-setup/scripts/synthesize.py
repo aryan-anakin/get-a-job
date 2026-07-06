@@ -2,14 +2,19 @@
 """Synthesize the profile (memory file) or the master resume via Opus 4.8.
 
 usage: synthesize.py --mode profile      [--state PATH] [--out PATH]
-       synthesize.py --mode resume       [--profile PATH] [--out PATH]
+       synthesize.py --mode resume       [--profile PATH] [--seed-resume PATH] [--out PATH]
        synthesize.py --mode resume-latex  [--resume PATH] [--out PATH]
 
 resume mode runs the check_prose.py linter on the draft and re-prompts with
-the violation list until clean, max 3 passes. resume-latex re-lays the already
-linted markdown master resume into LaTeX (never regenerating the prose) and
-lints it with the same linter in --latex mode. This is the canonical way to
-produce a PDF resume; do not route resumes through any generic PDF skill.
+the violation list until clean, max 3 passes. With --seed-resume it improves
+that existing resume (still bounded by the profile) instead of writing a fresh
+one from the profile. resume-latex re-lays the already linted markdown master
+resume into LaTeX (never regenerating the prose) and lints it with the same
+linter in --latex mode. This is the canonical way to produce a PDF resume; do
+not route resumes through any generic PDF skill.
+
+The finished resume artifact is written under ~/.job-agent AND mirrored into
+the repo/install folder. Both modes print the paths written, one per line.
 
 exit: 0 ok | 1 usage/input error | 9 resume still failing lint after 3 passes
       | otherwise ask_opus's exit code
@@ -18,12 +23,17 @@ import argparse
 import datetime
 import json
 import os
+import shutil
 import subprocess
 import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 SKILL_DIR = os.path.dirname(SCRIPT_DIR)
 SHARED_DIR = os.path.join(os.path.dirname(SKILL_DIR), "_shared")
+# Repo root: the install location. realpath above follows the harness symlink
+# (~/.claude/skills/career-setup -> <repo>/skills/career-setup) back here, so
+# this resolves to the repo no matter which harness or cwd invoked the skill.
+REPO_DIR = os.path.dirname(os.path.dirname(SKILL_DIR))
 ASK_OPUS = os.path.join(SHARED_DIR, "ask_opus.py")
 CHECK_PROSE = os.path.join(SHARED_DIR, "check_prose.py")
 WRITING_RULES = os.path.join(SHARED_DIR, "writing-rules.md")
@@ -73,6 +83,17 @@ def write_out(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write(text.rstrip() + "\n")
+
+
+def mirror_to_repo(src):
+    """Copy a finished resume artifact into the repo/install folder so it sits
+    next to the skill, not only under ~/.job-agent. Returns the dest path, or
+    None if src already lives in the repo."""
+    dest = os.path.join(REPO_DIR, os.path.basename(src))
+    if os.path.abspath(dest) == os.path.abspath(src):
+        return None
+    shutil.copyfile(src, dest)
+    return dest
 
 
 def transcript_block(state):
@@ -133,21 +154,51 @@ def synthesize_resume(args):
     profile = read(profile_path)
     out_path = args.out or DEFAULT_RESUME
 
-    prompt = "\n".join([
-        "Write this person's master resume from their profile. Follow the",
-        "template for structure and the writing rules without exception; a",
-        "mechanical linter rejects any violation. The resume must read like",
-        "the person wrote it themselves. Use the Voice notes section of the",
-        "profile to calibrate tone.",
-        "",
-        "<resume_template>", template, "</resume_template>",
-        "",
-        "<writing_rules>", rules, "</writing_rules>",
-        "",
-        "<profile>", profile, "</profile>",
-        "",
-        "Output only the resume markdown, nothing else.",
-    ])
+    seed_resume = None
+    if args.seed_resume:
+        if not os.path.exists(args.seed_resume):
+            print(f"synthesize: seed resume not found at {args.seed_resume}",
+                  file=sys.stderr)
+            return 1
+        seed_resume = read(args.seed_resume)
+
+    if seed_resume:
+        # Improve an existing resume, still bounded by the profile's facts.
+        prompt = "\n".join([
+            "Improve this person's existing resume using their verified",
+            "profile. Keep every real achievement; tighten weak bullets; add a",
+            "concrete metric from the profile wherever a bullet lacks one;",
+            "cut filler; and conform to the template structure and the writing",
+            "rules (a linter rejects any violation). Invent nothing beyond the",
+            "profile: if the existing resume claims something the profile does",
+            "not support, drop it. Keep the person's own voice.",
+            "",
+            "<resume_template>", template, "</resume_template>",
+            "",
+            "<writing_rules>", rules, "</writing_rules>",
+            "",
+            "<existing_resume>", seed_resume, "</existing_resume>",
+            "",
+            "<profile>", profile, "</profile>",
+            "",
+            "Output only the improved resume markdown, nothing else.",
+        ])
+    else:
+        prompt = "\n".join([
+            "Write this person's master resume from their profile. Follow the",
+            "template for structure and the writing rules without exception; a",
+            "mechanical linter rejects any violation. The resume must read",
+            "like the person wrote it themselves. Use the Voice notes section",
+            "of the profile to calibrate tone.",
+            "",
+            "<resume_template>", template, "</resume_template>",
+            "",
+            "<writing_rules>", rules, "</writing_rules>",
+            "",
+            "<profile>", profile, "</profile>",
+            "",
+            "Output only the resume markdown, nothing else.",
+        ])
 
     draft = ask_opus(prompt)
     for attempt in range(1, MAX_LINT_PASSES + 1):
@@ -155,6 +206,9 @@ def synthesize_resume(args):
         code, violations = lint(out_path)
         if code == 0:
             print(out_path)
+            mirrored = mirror_to_repo(out_path)
+            if mirrored:
+                print(mirrored)
             return 0
         print(f"synthesize: lint pass {attempt} found violations:\n{violations}",
               file=sys.stderr)
@@ -227,6 +281,9 @@ def synthesize_resume_latex(args):
         code, violations = lint(out_path, latex=True)
         if code == 0:
             print(out_path)
+            mirrored = mirror_to_repo(out_path)
+            if mirrored:
+                print(mirrored)
             return 0
         print(f"synthesize: latex lint pass {attempt} found violations:\n"
               f"{violations}", file=sys.stderr)
@@ -259,6 +316,8 @@ def main():
     parser.add_argument("--state", default=DEFAULT_STATE)
     parser.add_argument("--profile")
     parser.add_argument("--resume")
+    parser.add_argument("--seed-resume",
+                        help="existing resume to improve (resume mode only)")
     parser.add_argument("--out")
     args = parser.parse_args()
     if args.mode == "profile":

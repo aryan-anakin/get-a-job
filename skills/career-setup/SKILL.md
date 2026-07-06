@@ -94,40 +94,70 @@ how many metrics) and ask them to skim ~/.job-agent/profile.md for factual
 errors. Apply any corrections they give by editing the file directly. This
 file is their career memory; everything downstream traces back to it.
 
-### Step 4: generate the master resume (markdown, canonical)
+### Step 4: ask what they want to do next
+
+The interview is done. Do NOT silently generate the resume. Ask the user, as
+a plain message, exactly what they want (open answer, no forms UI):
+
+    Your profile is ready. What would you like to do with your resume?
+    1. Build a new master resume from your profile
+    2. Improve a resume you already have (paste it or give me the file path)
+    3. Nothing right now
+
+Wait for their reply, then branch:
+
+- Answer 1 (or "build" / "create" / "update"): go to Step 5, build mode.
+- Answer 2 (or "improve"): ask for their existing resume. If they give a
+  path, use it; if they paste text, save it to
+  ~/.job-agent/inputs/existing-resume.md first. Then go to Step 5, improve
+  mode (pass `--seed-resume` that path).
+- Answer 3 (or "nothing" / "later"): stop. Remind them profile.md is saved
+  and they can run this skill again anytime to build the resume.
+
+### Step 5: generate the resume (markdown, then LaTeX)
+
+Build mode:
 
     python3 SKILL_DIR/scripts/synthesize.py --mode resume
 
-The script lints the draft against the writing rules (no em-dashes, no
+Improve mode (their existing resume becomes the new master):
+
+    python3 SKILL_DIR/scripts/synthesize.py --mode resume --seed-resume PATH
+
+Either way the script lints against the writing rules (no em-dashes, no
 AI-slop vocabulary) and self-corrects up to 3 passes. Exit 9 means it is
-still failing lint; show the violations and ask the user how to proceed. This
-markdown file (~/.job-agent/master-resume.md) is the canonical resume that
+still failing lint; show the violations and ask the user how to proceed. The
+markdown master (~/.job-agent/master-resume.md) is canonical and is what
 ats-score reads; keep it.
 
-### Step 5: render the resume as LaTeX (the deliverable)
+Then render the LaTeX deliverable:
 
     python3 SKILL_DIR/scripts/synthesize.py --mode resume-latex
 
 Always produce the resume as LaTeX. Never build a resume PDF with a generic
 PDF export skill (for example /make-pdf); this skill's LaTeX path is the only
 approved way, because it re-lays the already linted prose without inventing
-anything and re-lints for TeX en/em dashes. The script writes
-~/.job-agent/master-resume.tex and self-corrects lint up to 3 passes (exit 9
-means show the violations and ask the user how to proceed).
+anything and re-lints for TeX en/em dashes.
 
-Compile it to PDF if a LaTeX engine is available:
+Both synthesize commands write into ~/.job-agent AND mirror the finished file
+into this skill's install folder (the repo root, printed as the second output
+line), so master-resume.md and master-resume.tex sit right next to the skill.
+Tell the user both locations.
 
-    cd ~/.job-agent && (pdflatex -interaction=nonstopmode master-resume.tex \
+Compile the LaTeX to PDF if an engine is available (run it in the repo folder
+so the PDF lands next to the .tex):
+
+    (cd "$(dirname REPO_TEX)" && (pdflatex -interaction=nonstopmode master-resume.tex \
       || xelatex -interaction=nonstopmode master-resume.tex \
-      || tectonic master-resume.tex)
+      || tectonic master-resume.tex))
 
-If no engine is installed, tell the user the .tex is ready and can be
-compiled with a local TeX install (MacTeX / TeX Live) or by pasting it into
-Overleaf. Do not fall back to a PDF-generation skill.
+If no engine is installed, tell the user the .tex is ready and can be compiled
+with a local TeX install (MacTeX / TeX Live) or by pasting it into Overleaf.
+Do not fall back to a PDF-generation skill.
 
-On success, show the resume, remind the user that master-resume.md,
-master-resume.tex, and profile.md all live in ~/.job-agent/, and mention the
-ats-score skill for screening it against real job postings.
+On success, show the resume, tell the user where profile.md, master-resume.md,
+and master-resume.tex live (both ~/.job-agent and the repo folder), and
+mention the ats-score skill for screening it against real job postings.
 
 ## Cost note
 
