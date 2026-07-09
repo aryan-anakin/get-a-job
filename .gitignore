@@ -2,6 +2,9 @@ __pycache__/
 *.pyc
 .DS_Store
 
+# Secrets
+.env
+
 # Personal resume artifacts mirrored into the repo root at generation time.
 # Keep them out of version control; they contain the user's real data.
 /master-resume.md
