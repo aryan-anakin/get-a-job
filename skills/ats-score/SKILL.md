@@ -48,10 +48,15 @@ If not, stop and point the user to the career-setup skill.
 If the user gave a URL, FIRST tell them explicitly, before running anything:
 "Fetching this posting through Anakin's URL Scraper API (uses your
 ANAKIN_API_KEY credits)." Never call Anakin silently; if the user objects,
-fall back to asking them to paste the posting text. Then (requires the
+fall back to asking them to paste the posting text.
+
+If the URL is a LinkedIn one (linkedin.com), do not scrape it: LinkedIn
+requires a login and blocks scrapers, so it comes back empty or bot-blocked.
+Tell the user that plainly and ask for the direct company posting URL (the
+"Apply on company site" link) or the pasted JD text. Then (requires the
 ANAKIN_API_KEY environment variable):
 
-    python3 SKILL_DIR/scripts/scrape_jd.py "URL" --out ~/.job-agent/applications/.incoming
+    python3 SKILL_DIR/../_shared/scrape_jd.py "URL" --out ~/.job-agent/applications/.incoming
 
 The last stdout line is the path to the extracted jd.md. On ANY nonzero
 exit (no API key, no credits, bot-blocked page), show the stderr reason and

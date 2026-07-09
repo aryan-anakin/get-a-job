@@ -1,6 +1,6 @@
 # job-agent skills
 
-Two agent skills that work in both Claude Code and OpenAI Codex:
+Three agent skills that work in both Claude Code and OpenAI Codex:
 
 - **career-setup**: an adaptive career interview. Every question is generated
   by Opus 4.8 running on your machine (via the local `claude` CLI), each one
@@ -8,12 +8,29 @@ Two agent skills that work in both Claude Code and OpenAI Codex:
   writes a rich profile file (your career memory) and a master resume that
   does not sound AI-written: no em-dashes, no slop vocabulary, enforced by a
   mechanical linter, not just a prompt.
-- **ats-score**: screens that resume against a real job posting. Scrapes
-  posting URLs through Anakin's URL Scraper, simulates the ATS keyword pass
-  and the recruiter 6-second scan, and gives a truthful callback-odds band.
-  If targeted tweaks help, it generates a tailored resume copy and re-scores
-  it (before/after). If the gaps are fundamental, it says plainly: do not
-  waste your time on this one, and why.
+- **check-fit**: a fast "should I even bother" read on a posting. Scrapes the
+  URL through Anakin's URL Scraper, extracts what the role actually requires,
+  and scores your resume against it 0-10 (above 7 = strong or overqualified,
+  5-7 = partial, below 5 = poor). Answers the range question before you sink
+  an afternoon into an application.
+- **ats-score**: the deeper screen against a real job posting. Scrapes posting
+  URLs through Anakin's URL Scraper, simulates the ATS keyword pass and the
+  recruiter 6-second scan, and gives a truthful callback-odds band. If
+  targeted tweaks help, it generates a tailored resume copy and re-scores it
+  (before/after). If the gaps are fundamental, it says plainly: do not waste
+  your time on this one, and why.
+
+## Commands
+
+The installer wires up three slash commands (Claude Code `~/.claude/commands`,
+Codex `~/.codex/prompts`), all backed by the skills above:
+
+- `/update-resume` — run the interview, then build your master resume.
+- `/check-fit <url>` — scrape a posting and score the 0-10 fit.
+- `/ats-score <url>` — full ATS + callback-odds screen, with tailoring.
+
+We cannot scrape LinkedIn (it requires a login and blocks scrapers); for a
+LinkedIn listing, use the "Apply on company site" URL or paste the JD text.
 
 ## Install
 
@@ -47,7 +64,9 @@ In Claude Code or Codex:
   and resume later; state survives across harnesses. When the interview
   finishes it asks what you want to do next: build a fresh master resume from
   your profile, improve a resume you already have, or stop for now.
-- "score this job posting <url>" runs the screen. Requires setup first.
+- "check fit <url>" runs the fast 0-10 requirement-match read.
+- "score this job posting <url>" runs the deep ATS screen. Both require setup
+  first.
 
 The generated resume (`master-resume.md` and the LaTeX `master-resume.tex`)
 is written both under `~/.job-agent/` and mirrored into this repo folder, so
@@ -69,8 +88,8 @@ Everything personal lives in `~/.job-agent/`, never in this repo:
 ## Cost note
 
 A full interview is roughly 15-35 Opus 4.8 calls (one per question) plus a
-few synthesis calls, billed to your Claude subscription. Each ATS screen is
-1 call, plus 2-3 more if tailoring runs.
+few synthesis calls, billed to your Claude subscription. Each fit check is 1
+call; each ATS screen is 1 call, plus 2-3 more if tailoring runs.
 
 ## Testing
 

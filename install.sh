@@ -5,13 +5,26 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SKILLS=(career-setup ats-score)
+SKILLS=(career-setup ats-score check-fit)
 HARNESS_DIRS=("$HOME/.claude/skills" "$HOME/.codex/skills")
+# Slash commands: same markdown file, symlinked into each harness's command
+# dir (Claude Code reads ~/.claude/commands, Codex reads ~/.codex/prompts).
+COMMANDS=(update-resume check-fit ats-score)
+COMMAND_DIRS=("$HOME/.claude/commands" "$HOME/.codex/prompts")
 
 uninstall() {
   for dir in "${HARNESS_DIRS[@]}"; do
     for name in "${SKILLS[@]}"; do
       link="$dir/$name"
+      if [ -L "$link" ] && [[ "$(readlink "$link")" == "$REPO_DIR"* ]]; then
+        rm "$link"
+        echo "removed $link"
+      fi
+    done
+  done
+  for dir in "${COMMAND_DIRS[@]}"; do
+    for name in "${COMMANDS[@]}"; do
+      link="$dir/$name.md"
       if [ -L "$link" ] && [[ "$(readlink "$link")" == "$REPO_DIR"* ]]; then
         rm "$link"
         echo "removed $link"
@@ -26,12 +39,19 @@ if [ "${1:-}" = "--uninstall" ]; then
   exit 0
 fi
 
-mkdir -p "$HOME/.job-agent" "${HARNESS_DIRS[@]}"
+mkdir -p "$HOME/.job-agent" "${HARNESS_DIRS[@]}" "${COMMAND_DIRS[@]}"
 
 for dir in "${HARNESS_DIRS[@]}"; do
   for name in "${SKILLS[@]}"; do
     ln -sfn "$REPO_DIR/skills/$name" "$dir/$name"
     echo "linked $dir/$name -> $REPO_DIR/skills/$name"
+  done
+done
+
+for dir in "${COMMAND_DIRS[@]}"; do
+  for name in "${COMMANDS[@]}"; do
+    ln -sfn "$REPO_DIR/commands/$name.md" "$dir/$name.md"
+    echo "linked $dir/$name.md -> $REPO_DIR/commands/$name.md"
   done
 done
 
@@ -58,7 +78,10 @@ if [ -z "${ANAKIN_API_KEY:-}" ]; then
   echo "      the ats-score skill will ask you to paste the posting text instead."
 fi
 
-echo "Done. Skills available in Claude Code and Codex: /career-setup, /ats-score"
+echo "Done. Available in Claude Code and Codex:"
+echo "  /update-resume  interview, then build your master resume"
+echo "  /check-fit URL  fast 0-10 fit read on a posting"
+echo "  /ats-score URL  full ATS + callback-odds screen, with tailoring"
 
 # Hand this terminal over to Claude Code and kick off the interview. Only when
 # running interactively (a real TTY) and claude is installed; otherwise (piped
